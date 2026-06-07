@@ -1,0 +1,51 @@
+version: '3.8'
+
+services:
+
+  # ── Frontend (Nginx serving HTML/JS dashboard) ──────────────────────────────
+  frontend:
+    build: ./frontend
+    container_name: frontend
+    ports:
+      - "80:80"
+    depends_on:
+      - api-gateway
+    networks:
+      - microservices-net
+
+  # ── API Gateway (routes browser requests to internal services) ───────────────
+  api-gateway:
+    build: ./api-gateway
+    container_name: api-gateway
+    ports:
+      - "3000:3000"
+    environment:
+      - USER_SERVICE_URL=http://user-service:4000
+      - PRODUCT_SERVICE_URL=http://product-service:5000
+    depends_on:
+      - user-service
+      - product-service
+    networks:
+      - microservices-net
+
+  # ── User Service ─────────────────────────────────────────────────────────────
+  user-service:
+    build: ./user-service
+    container_name: user-service
+    ports:
+      - "4000:4000"
+    networks:
+      - microservices-net
+
+  # ── Product Service ───────────────────────────────────────────────────────────
+  product-service:
+    build: ./product-service
+    container_name: product-service
+    ports:
+      - "5000:5000"
+    networks:
+      - microservices-net
+
+networks:
+  microservices-net:
+    driver: bridge

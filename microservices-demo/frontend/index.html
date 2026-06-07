@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Microservices Demo</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: #0f1117;
+      color: #e2e8f0;
+      min-height: 100vh;
+    }
+
+    header {
+      background: linear-gradient(135deg, #1e3a5f 0%, #2d1b69 100%);
+      padding: 28px 40px;
+      border-bottom: 1px solid #2d3748;
+    }
+    header h1 { font-size: 1.8rem; font-weight: 700; color: #fff; }
+    header p  { color: #94a3b8; margin-top: 4px; font-size: 0.95rem; }
+
+    /* ── Architecture diagram ── */
+    .arch-section {
+      background: #161b27;
+      border-bottom: 1px solid #2d3748;
+      padding: 24px 40px;
+    }
+    .arch-section h2 { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 1px; color: #64748b; margin-bottom: 16px; }
+    .arch-flow {
+      display: flex;
+      align-items: center;
+      gap: 0;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .arch-node {
+      background: #1e2a3d;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 10px 18px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .arch-node .dot { width: 8px; height: 8px; border-radius: 50%; }
+    .arch-node.browser .dot  { background: #60a5fa; }
+    .arch-node.gateway .dot  { background: #f59e0b; }
+    .arch-node.users .dot    { background: #34d399; }
+    .arch-node.products .dot { background: #f472b6; }
+    .arch-arrow {
+      color: #475569;
+      font-size: 1.3rem;
+      font-weight: 300;
+    }
+    .arch-branch {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    /* ── Status bar ── */
+    .status-bar {
+      display: flex;
+      gap: 12px;
+      padding: 16px 40px;
+      background: #0f1117;
+      flex-wrap: wrap;
+    }
+    .status-chip {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: #1a2035;
+      border: 1px solid #2d3748;
+      border-radius: 20px;
+      padding: 6px 14px;
+      font-size: 0.8rem;
+    }
+    .status-chip .indicator {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: #374151;
+      transition: background 0.4s;
+    }
+    .status-chip .indicator.online  { background: #22c55e; box-shadow: 0 0 6px #22c55e; }
+    .status-chip .indicator.offline { background: #ef4444; }
+
+    /* ── Main content ── */
+    main { padding: 32px 40px; }
+
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 20px;
+    }
+    .section-header h2 {
+      font-size: 1.2rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .badge {
+      font-size: 0.7rem;
+      padding: 3px 10px;
+      border-radius: 12px;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+    }
+    .badge.users    { background: #064e3b; color: #34d399; border: 1px solid #065f46; }
+    .badge.products { background: #500724; color: #f472b6; border: 1px solid #831843; }
+    .badge.port     { background: #1e293b; color: #94a3b8; border: 1px solid #334155; font-family: monospace; }
+
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; margin-bottom: 40px; }
+
+    .card {
+      background: #1a2035;
+      border: 1px solid #2d3748;
+      border-radius: 12px;
+      padding: 20px;
+      transition: transform 0.2s, border-color 0.2s;
+    }
+    .card:hover { transform: translateY(-2px); border-color: #4a5568; }
+
+    /* User cards */
+    .card.user { border-left: 3px solid #34d399; }
+    .user-name  { font-weight: 700; font-size: 1rem; margin-bottom: 4px; }
+    .user-email { color: #94a3b8; font-size: 0.82rem; margin-bottom: 10px; }
+    .user-role  { display: inline-block; font-size: 0.72rem; padding: 3px 10px; border-radius: 10px; font-weight: 600; }
+    .role-admin   { background: #7c3aed20; color: #a78bfa; border: 1px solid #7c3aed40; }
+    .role-manager { background: #d9770620; color: #fb923c; border: 1px solid #d9770640; }
+    .role-user    { background: #0284c720; color: #38bdf8; border: 1px solid #0284c740; }
+
+    /* Product cards */
+    .card.product { border-left: 3px solid #f472b6; }
+    .product-name     { font-weight: 700; font-size: 1rem; margin-bottom: 4px; }
+    .product-category { color: #94a3b8; font-size: 0.82rem; margin-bottom: 10px; }
+    .product-footer   { display: flex; justify-content: space-between; align-items: center; }
+    .product-price    { font-size: 1.2rem; font-weight: 700; color: #f472b6; }
+    .product-stock    { font-size: 0.8rem; color: #64748b; }
+
+    /* Loading / error states */
+    .loading { color: #64748b; font-size: 0.9rem; padding: 20px 0; }
+    .error-msg { color: #f87171; font-size: 0.85rem; background: #450a0a30; border: 1px solid #7f1d1d; border-radius: 8px; padding: 12px 16px; }
+
+    /* Refresh button */
+    .refresh-btn {
+      background: #1e2a3d;
+      border: 1px solid #334155;
+      color: #94a3b8;
+      border-radius: 8px;
+      padding: 7px 16px;
+      font-size: 0.8rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.2s, color 0.2s;
+    }
+    .refresh-btn:hover { background: #263348; color: #e2e8f0; }
+    .refresh-btn.spinning svg { animation: spin 1s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Divider */
+    hr { border: none; border-top: 1px solid #1e2a3d; margin: 8px 0 32px; }
+
+    footer { text-align: center; padding: 24px; color: #374151; font-size: 0.75rem; border-top: 1px solid #1a2035; }
+
+    @media (max-width: 600px) {
+      header, .arch-section, .status-bar, main { padding-left: 16px; padding-right: 16px; }
+      .arch-flow { flex-direction: column; align-items: flex-start; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>🐳 Microservices Demo App</h1>
+  <p>4 containers running together — Frontend · API Gateway · User Service · Product Service</p>
+</header>
+
+<!-- Architecture Diagram -->
+<div class="arch-section">
+  <h2>Architecture</h2>
+  <div class="arch-flow">
+    <div class="arch-node browser"><span class="dot"></span> Your Browser</div>
+    <div class="arch-arrow">→</div>
+    <div class="arch-node gateway"><span class="dot"></span> API Gateway :3000</div>
+    <div class="arch-arrow">→</div>
+    <div class="arch-branch">
+      <div class="arch-node users"><span class="dot"></span> User Service :4000</div>
+      <div class="arch-node products"><span class="dot"></span> Product Service :5000</div>
+    </div>
+  </div>
+</div>
+
+<!-- Service health -->
+<div class="status-bar">
+  <div class="status-chip">
+    <div class="indicator" id="gw-indicator"></div>
+    <span>API Gateway</span>
+  </div>
+  <div class="status-chip">
+    <div class="indicator" id="us-indicator"></div>
+    <span>User Service</span>
+  </div>
+  <div class="status-chip">
+    <div class="indicator" id="ps-indicator"></div>
+    <span>Product Service</span>
+  </div>
+</div>
+
+<main>
+
+  <!-- Users Section -->
+  <div class="section-header">
+    <h2>
+      👤 Users
+      <span class="badge users">USER SERVICE</span>
+      <span class="badge port">:4000</span>
+    </h2>
+    <button class="refresh-btn" id="refresh-users" onclick="loadUsers()">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+      Refresh
+    </button>
+  </div>
+  <div class="grid" id="users-grid">
+    <div class="loading">Loading users from User Service…</div>
+  </div>
+
+  <hr/>
+
+  <!-- Products Section -->
+  <div class="section-header">
+    <h2>
+      📦 Products
+      <span class="badge products">PRODUCT SERVICE</span>
+      <span class="badge port">:5000</span>
+    </h2>
+    <button class="refresh-btn" id="refresh-products" onclick="loadProducts()">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+      Refresh
+    </button>
+  </div>
+  <div class="grid" id="products-grid">
+    <div class="loading">Loading products from Product Service…</div>
+  </div>
+
+</main>
+
+<footer>
+  All data flows through the <strong>API Gateway</strong> → to individual microservices running in separate Docker containers.
+</footer>
+
+<script>
+  const API = 'http://localhost:3000';
+
+  function roleClass(role) {
+    if (!role) return 'role-user';
+    const r = role.toLowerCase();
+    if (r === 'admin') return 'role-admin';
+    if (r === 'manager') return 'role-manager';
+    return 'role-user';
+  }
+
+  async function checkHealth() {
+    const services = [
+      { url: `${API}/health`,          id: 'gw-indicator' },
+      { url: `${API}/health/users`,    id: 'us-indicator' },
+      { url: `${API}/health/products`, id: 'ps-indicator' },
+    ];
+    for (const s of services) {
+      try {
+        const r = await fetch(s.url);
+        document.getElementById(s.id).className = r.ok ? 'indicator online' : 'indicator offline';
+      } catch {
+        document.getElementById(s.id).className = 'indicator offline';
+      }
+    }
+  }
+
+  async function loadUsers() {
+    const btn = document.getElementById('refresh-users');
+    const grid = document.getElementById('users-grid');
+    btn.classList.add('spinning');
+    grid.innerHTML = '<div class="loading">Fetching from User Service…</div>';
+    try {
+      const res = await fetch(`${API}/api/users`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const users = await res.json();
+      grid.innerHTML = users.map(u => `
+        <div class="card user">
+          <div class="user-name">${u.name}</div>
+          <div class="user-email">✉️ ${u.email}</div>
+          <span class="user-role ${roleClass(u.role)}">${u.role}</span>
+        </div>
+      `).join('');
+    } catch (e) {
+      grid.innerHTML = `<div class="error-msg">⚠️ Could not reach User Service via API Gateway.<br><small>${e.message}</small></div>`;
+    } finally {
+      btn.classList.remove('spinning');
+    }
+  }
+
+  async function loadProducts() {
+    const btn = document.getElementById('refresh-products');
+    const grid = document.getElementById('products-grid');
+    btn.classList.add('spinning');
+    grid.innerHTML = '<div class="loading">Fetching from Product Service…</div>';
+    try {
+      const res = await fetch(`${API}/api/products`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const products = await res.json();
+      grid.innerHTML = products.map(p => `
+        <div class="card product">
+          <div class="product-name">${p.name}</div>
+          <div class="product-category">🏷️ ${p.category}</div>
+          <div class="product-footer">
+            <span class="product-price">$${p.price.toFixed(2)}</span>
+            <span class="product-stock">Stock: ${p.stock}</span>
+          </div>
+        </div>
+      `).join('');
+    } catch (e) {
+      grid.innerHTML = `<div class="error-msg">⚠️ Could not reach Product Service via API Gateway.<br><small>${e.message}</small></div>`;
+    } finally {
+      btn.classList.remove('spinning');
+    }
+  }
+
+  // Initial load
+  checkHealth();
+  loadUsers();
+  loadProducts();
+
+  // Auto-refresh health every 10 seconds
+  setInterval(checkHealth, 10000);
+</script>
+
+</body>
+</html>
